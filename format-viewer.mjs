@@ -1,4 +1,6 @@
 import PostalMime from './vendor/postal-mime/postal-mime.js';
+import {htmlToText} from './vendor/postal-mime/text-format.js';
+export const emailBody = message => message.text?.trim() || (message.html ? htmlToText(message.html).trim() : '');
 import {unzipSync, strFromU8} from './vendor/fflate/browser.mjs';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function parseCSV(text){
@@ -32,7 +34,7 @@ export async function renderFormat(panel,bytes,ext){
       const message=await PostalMime.parse(bytes);if(!panel.isConnected)return;
       panel.append(el('h3',message.subject||'Email'),el('p',`From: ${address(message.from)||'Unknown'}`),el('p',`To: ${address(message.to)||'Unknown'}`),el('p',message.date||''));
       // PostalMime generates text when only HTML is present. Never inject email HTML.
-      panel.append(el('pre',message.text||'No plain-text email body available. Download the original email to read it.','email-body'));
+      panel.append(el('pre',emailBody(message)||'No plain-text email body available. Download the original email to read it.','email-body'));
       if(message.attachments?.length)panel.append(el('p',`${message.attachments.length} attachment(s) included in the original email.`));
     }else if(ext==='csv'){table(panel,parseCSV(new TextDecoder().decode(bytes)));}
     else if(ext==='xlsx'){const sheets=parseWorkbook(bytes);if(!sheets.length)throw Error('No worksheets');const select=el('select');select.setAttribute('aria-label','Worksheet');sheets.forEach((s,i)=>select.append(new Option(s.name,String(i))));const content=el('div');const draw=()=>{content.replaceChildren();table(content,sheets[Number(select.value)].rows);};select.onchange=draw;panel.append(select,content);draw();}

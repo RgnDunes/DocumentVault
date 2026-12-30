@@ -1,7 +1,7 @@
-import {createPdfViewer} from './pdf-viewer.mjs?v=20261230-audit3';
-import {CATEGORIES, categoryLabel, fileName, fileExt, documentTitle, documentFolder, downloadName, documentType, typeGroups, employer, prettify, years, sizeLabel, loadInventory, loadDocument, selectDocuments, previewMime, sealToken, unsealToken} from './vault.mjs?v=20261230-audit3';
+import {createPdfViewer} from './pdf-viewer.mjs?v=20261230-audit4';
+import {CATEGORIES, categoryLabel, fileName, fileExt, documentTitle, documentFolder, downloadName, documentType, typeGroups, employer, prettify, years, sizeLabel, loadInventory, loadDocument, selectDocuments, previewMime, sealToken, unsealToken} from './vault.mjs?v=20261230-audit4';
 
-import {renderFormat} from './format-viewer.mjs?v=20261230-audit3';
+import {renderFormat} from './format-viewer.mjs?v=20261230-audit4';
 
 const $ = id => document.getElementById(id);
 const make = (tag, css, value) => {const el = document.createElement(tag); if(css) el.className=css; if(value !== undefined) el.textContent=value; return el;};
