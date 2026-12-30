@@ -5,7 +5,7 @@ export const CATEGORIES = [
   ['all', 'All documents', '▦'], ['identity', 'Identity', '◈'],
   ['vehicles', 'Vehicles', '◉'], ['employment', 'Employment', '▤'],
   ['education', 'Education', '◇'], ['tax', 'Tax records', '◫'],
-  ['investments', 'Investments', '↗'], ['banking', 'Banking', '▥'],
+  ['investments', 'Investments', '↗'],
 ];
 const categories = new Map(CATEGORIES.map(([key, label]) => [key, label]));
 export const categoryLabel = key => categories.get(key) || key;
@@ -44,7 +44,7 @@ export function documentTitle(doc) {
 export const documentFolder = path => path.split('/').slice(0,-1).map(prettify).join(' / ');
 export const years = doc => [...new Set(`${pathOf(doc)} ${typeof doc==='object'?doc.displayTitle||'':''}`.match(/(?:19|20)\d{2}/g) || [])];
 export function downloadName(doc){return `${documentTitle(doc).replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s*·\s*/g,' - ')}${doc.category==='employment'&&doc.path.includes('/payslips/')?` - ${prettify(doc.path.split('/')[1])}`:''}.${fileExt(doc.path)}`;}
-const TYPE_LABELS = {payslips:'Payslips', 'form-16':'Form 16', 'tax-statements':'Tax statements', 'flexi-choice':'Flexi Choice', letters:'Employment letters', offers:'Other offers', 'provident-fund':'Provident fund', resume:'Resume', aadhaar:'Aadhaar', pan:'PAN', licence:'Driving licence', insurance:'Insurance', registration:'Registration / RC', puc:'PUC', purchase:'Purchase', accessories:'Accessories', school:'School', university:'University', 'income-tax-returns':'Income tax returns', 'annual-information':'AIS / TIS', 'tax-credit':'Form 26AS', esops:'ESOPs / RSUs', stocks:'Stocks / Demat', banking:'Passbook', other:'Other'};
+const TYPE_LABELS = {payslips:'Payslips', 'form-16':'Form 16', 'tax-statements':'Tax statements', 'flexi-choice':'Flexi Choice', letters:'Employment letters', offers:'Other offers', 'provident-fund':'Provident fund', resume:'Resume', aadhaar:'Aadhaar', pan:'PAN', licence:'Driving licence', insurance:'Insurance', registration:'Registration / RC', puc:'PUC', purchase:'Purchase', accessories:'Accessories', school:'School', university:'University', 'income-tax-returns':'Income tax returns', 'annual-information':'AIS / TIS', 'tax-credit':'Form 26AS', esops:'ESOPs / RSUs', stocks:'Stocks / Demat', other:'Other'};
 const TYPE_ORDER = Object.keys(TYPE_LABELS);
 export function documentType(doc) {
   const path=pathOf(doc),parts=path.split('/'),base=stem(path);
@@ -53,13 +53,12 @@ export function documentType(doc) {
     case 'identity':if(base.startsWith('aadhaar'))return 'aadhaar';if(base.startsWith('pan'))return 'pan';if(base.startsWith('driving-licence'))return 'licence';break;
     case 'vehicles':return TYPE_LABELS[parts[2]]?parts[2]:'other';
     case 'education':case 'tax':case 'investments': return TYPE_LABELS[parts[1]]?parts[1]:'other';
-    case 'banking':return 'banking';
   }return 'other';
 }
 export const typeLabel = key => TYPE_LABELS[key]||'All types';
 export function typeGroups(docs){const counts=new Map();for(const doc of docs){const type=documentType(doc);counts.set(type,(counts.get(type)||0)+1);}return TYPE_ORDER.filter(k=>counts.has(k)).map(k=>({key:k,label:typeLabel(k),count:counts.get(k)}));}
 export function employer(doc){const parts=doc.path.split('/');return doc.category==='employment'?parts[1]==='razorpay'||parts[1]==='rippling'?parts[1]:parts[1]==='other-offers'?'other-offers':parts[1]:'';}
-export function documentDate(doc){const date=datePrefix(doc.path);if(date)return `${date[1]}-${date[2]}-${date[3]||'00'}`;const period=fiscal(doc.path);if(period)return `${period[3]}-00-00`;const y=stem(doc.path).match(/(?:19|20)\d{2}/)?.[0]||years(doc).sort().at(-1);return y?`${y}-00-00`:'';}
+export function documentDate(doc){const date=datePrefix(doc.path);if(date)return `${date[1]}-${date[2]}-${date[3]||'00'}`;const period=fiscal(doc.path);if(period)return `${period[3]}-00-00`;const y=stem(doc.path).match(/(?:19|20)\d{2}/)?.[0]||years(doc.path).sort().at(-1);return y?`${y}-00-00`:'';}
 export function sizeLabel(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
@@ -72,10 +71,10 @@ export function parseInventory(bytes) {
   const inventory = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
   if (!Array.isArray(inventory.documents)) throw new Error('Invalid archive inventory.');
   const seen = new Set();
-  return inventory.documents.map(d => {
+  return inventory.documents.filter(d=>typeof d.path!=='string'||!d.path.startsWith('banking/')).map(d => {
     if (!validPath(d.path) || seen.has(d.path) || !/^[a-f0-9]{64}$/i.test(d.sha256) || !Number.isSafeInteger(d.bytes) || d.bytes < 0) throw new Error('Invalid document entry in inventory.');
     seen.add(d.path);
-    return {path:d.path, category:d.path.split('/')[0], bytes:d.bytes, sha256:d.sha256.toLowerCase(), encrypted:!d.path.startsWith('vehicles/'), pages:Number.isSafeInteger(d.pages) && d.pages > 0 ? d.pages : null, displayTitle:typeof d.display_title==='string'&&d.display_title.length<=150&&!/[\x00-\x1f]/.test(d.display_title)?d.display_title:null};
+    return {path:d.path, category:d.path.split('/')[0], bytes:d.bytes, sha256:d.sha256.toLowerCase(), encrypted:!d.path.startsWith('vehicles/'), pdfPassword:typeof inventory.preview_passwords?.[d.path]==='string'?inventory.preview_passwords[d.path]:undefined, pages:Number.isSafeInteger(d.pages) && d.pages > 0 ? d.pages : null, displayTitle:typeof d.display_title==='string'&&d.display_title.length<=150&&!/[\x00-\x1f]/.test(d.display_title)?d.display_title:null};
   });
 }
 export async function decryptBytes(bytes, passphrase) {
