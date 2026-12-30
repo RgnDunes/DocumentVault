@@ -1,4 +1,4 @@
-import {createPdfViewer} from './pdf-viewer.mjs';
+import {createPdfViewer} from './pdf-viewer.mjs?v=20261230-pdf2';
 import {CATEGORIES, categoryLabel, fileName, fileExt, documentTitle, documentFolder, downloadName, documentType, typeGroups, employer, prettify, years, sizeLabel, loadInventory, loadDocument, selectDocuments, previewMime, sealToken, unsealToken} from './vault.mjs';
 
 const $ = id => document.getElementById(id);
