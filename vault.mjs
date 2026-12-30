@@ -82,3 +82,37 @@ export function selectDocuments(docs, category, query, year, sort) {
 export function previewMime(path) {
   return ({pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'})[fileExt(path)] || '';
 }
+
+// A remembered token is encrypted locally, never stored as plaintext.
+const TOKEN_CONTEXT = new TextEncoder().encode('DocumentVault / RgnDunes/Documents / remembered-token-v1');
+const TOKEN_ITERATIONS = 600000;
+const encode64 = bytes => btoa(String.fromCharCode(...bytes));
+const decode64 = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+async function tokenKey(passphrase, salt) {
+  const encoded = new TextEncoder().encode(passphrase);
+  try {
+    const material = await crypto.subtle.importKey('raw', encoded, 'PBKDF2', false, ['deriveKey']);
+    return await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:TOKEN_ITERATIONS},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  } finally { encoded.fill(0); }
+}
+export async function sealToken(token, passphrase) {
+  if (!token || !passphrase) throw new Error('Token and passphrase are required.');
+  const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await tokenKey(passphrase,salt), plaintext=new TextEncoder().encode(token);
+  try {
+    const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:TOKEN_CONTEXT},key,plaintext));
+    return JSON.stringify({version:1,salt:encode64(salt),iv:encode64(iv),ciphertext:encode64(encrypted)});
+  } finally { plaintext.fill(0); }
+}
+export async function unsealToken(stored, passphrase) {
+  try {
+    if (typeof stored !== 'string' || stored.length > 10000) throw new Error('Invalid record');
+    const record=JSON.parse(stored);
+    if (record.version !== 1) throw new Error('Invalid version');
+    const salt=decode64(record.salt),iv=decode64(record.iv),ciphertext=decode64(record.ciphertext);
+    if (salt.length !== 16 || iv.length !== 12 || ciphertext.length < 17) throw new Error('Invalid record');
+    const key=await tokenKey(passphrase,salt);
+    const plaintext=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:TOKEN_CONTEXT},key,ciphertext));
+    try { return new TextDecoder('utf-8',{fatal:true}).decode(plaintext); } finally { plaintext.fill(0); }
+  } catch { throw new Error('Unable to unlock remembered token. Check your passphrase or choose Use another token.'); }
+}
