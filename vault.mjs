@@ -11,10 +11,55 @@ const categories = new Map(CATEGORIES.map(([key, label]) => [key, label]));
 export const categoryLabel = key => categories.get(key) || key;
 export const fileName = path => path.split('/').at(-1);
 export const fileExt = path => fileName(path).split('.').at(-1).toLowerCase();
-export const prettify = s => s.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Pdf|Pan|Aadhaar|Esop|Puc|Rc|Fy|Ay|Uan|Itr)\b/g, s => s === 'Aadhaar' ? s : s.toUpperCase());
-export const documentTitle = path => prettify(fileName(path).replace(/\.[^.]+$/, ''));
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const acronyms = new Set(['PAN','ESOP','ESOPS','PUC','RC','FY','AY','UAN','ITR','AIS','TIS','RSU','NDA','IP','CIPRAA','PDF','CSV','XLSX','EML','PNG','ICICI','CB350','BS','KYC']);
+export const prettify = s => s.replace(/[-_]/g,' ').replace(/\b\w+/g,w=>acronyms.has(w.toUpperCase())?w.toUpperCase():w[0].toUpperCase()+w.slice(1).toLowerCase()).replace(/\b(Razorpay|Rippling|Digilocker|Groww)\b/g,w=>w==='Digilocker'?'DigiLocker':w);
+const stem = path => fileName(path).replace(/\.[^.]+$/, '');
+const pathOf = doc => typeof doc === 'string' ? doc : doc.path;
+const fiscal = path => path.match(/(FY|AY)[-_]?(20\d{2})[-_](20\d{2})/i);
+const datePrefix = path => stem(path).match(/^(20\d{2})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?-(.+)$/);
+const vehicleName = path => prettify(path.split('/')[1] || 'Vehicle');
+export function documentTitle(doc) {
+  const path=pathOf(doc);if(typeof doc==='object'&&doc.displayTitle)return doc.displayTitle;
+  const base=stem(path), date=datePrefix(path), period=fiscal(path), parts=path.split('/');
+  const periodLabel=period?`${period[1].toUpperCase()} ${period[2]}–${period[3]}`:'';
+  const dateLabel=date?(date[3]?`${Number(date[3])} ${MONTHS[Number(date[2])-1]} ${date[1]}`:`${MONTHS[Number(date[2])-1]} ${date[1]}`):'';
+  if(parts[0]==='vehicles'){
+    const car=vehicleName(path);
+    if(parts[2]==='insurance')return `${car} Insurance ${base.includes('policy')?'Policy':'Certificate'}${date?` · ${date[1]}`:''}${base.includes('digilocker')?' (DigiLocker)':''}`;
+    if(parts[2]==='registration')return `${car} Registration Certificate${base.includes('digilocker')?' (DigiLocker)':''}`;
+    if(parts[2]==='puc')return `${car} PUC Certificate${date?` · ${dateLabel}`:''}`;
+    return `${car} ${prettify(date?date[4]:base)}${date?` · ${dateLabel}`:''}`;
+  }
+  if(parts[0]==='employment'&&parts.includes('payslips')&&date){
+    if(date[4]==='payslip')return `${dateLabel} Payslip`;
+    if(date[4].startsWith('flexi-choice'))return `${dateLabel} Flexi Choice${date[4].endsWith('-Nov')?' (November)':''}`;
+  }
+  if(parts.includes('form-16')&&period)return `Form 16 · ${periodLabel}`;
+  if(parts[0]==='tax'&&period)return `${prettify(base)} · ${periodLabel}`;
+  if(/^FY20\d{2}-tax-sheet$/i.test(base))return `Tax Statement · FY ${base.match(/20\d{2}/)[0]}`;
+  if(date)return `${prettify(date[4])} · ${dateLabel}`;
+  return prettify(base).replace(/\bForm 26as\b/i,'Form 26AS').replace(/\bClass (10|12) Marksheet\b/,'Class $1 Marksheet');
+}
 export const documentFolder = path => path.split('/').slice(0,-1).map(prettify).join(' / ');
-export const years = path => [...new Set(path.match(/(?:19|20)\d{2}/g) || [])];
+export const years = doc => [...new Set(`${pathOf(doc)} ${typeof doc==='object'?doc.displayTitle||'':''}`.match(/(?:19|20)\d{2}/g) || [])];
+export function downloadName(doc){return `${documentTitle(doc).replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s*·\s*/g,' - ')}${doc.category==='employment'&&doc.path.includes('/payslips/')?` - ${prettify(doc.path.split('/')[1])}`:''}.${fileExt(doc.path)}`;}
+const TYPE_LABELS = {payslips:'Payslips', 'form-16':'Form 16', 'tax-statements':'Tax statements', 'flexi-choice':'Flexi Choice', letters:'Employment letters', offers:'Other offers', 'provident-fund':'Provident fund', resume:'Resume', aadhaar:'Aadhaar', pan:'PAN', licence:'Driving licence', insurance:'Insurance', registration:'Registration / RC', puc:'PUC', purchase:'Purchase', accessories:'Accessories', school:'School', university:'University', 'income-tax-returns':'Income tax returns', 'annual-information':'AIS / TIS', 'tax-credit':'Form 26AS', esops:'ESOPs / RSUs', stocks:'Stocks / Demat', banking:'Passbook', other:'Other'};
+const TYPE_ORDER = Object.keys(TYPE_LABELS);
+export function documentType(doc) {
+  const path=pathOf(doc),parts=path.split('/'),base=stem(path);
+  switch(parts[0]){
+    case 'employment': if(parts.includes('payslips'))return base.includes('flexi-choice')?'flexi-choice':'payslips';if(parts.includes('form-16'))return 'form-16';if(parts.includes('tax-statements'))return 'tax-statements';if(parts.includes('letters'))return 'letters';if(parts[1]==='other-offers')return 'offers';if(parts[1]==='provident-fund')return 'provident-fund';if(parts[1]==='resume')return 'resume';break;
+    case 'identity':if(base.startsWith('aadhaar'))return 'aadhaar';if(base.startsWith('pan'))return 'pan';if(base.startsWith('driving-licence'))return 'licence';break;
+    case 'vehicles':return TYPE_LABELS[parts[2]]?parts[2]:'other';
+    case 'education':case 'tax':case 'investments': return TYPE_LABELS[parts[1]]?parts[1]:'other';
+    case 'banking':return 'banking';
+  }return 'other';
+}
+export const typeLabel = key => TYPE_LABELS[key]||'All types';
+export function typeGroups(docs){const counts=new Map();for(const doc of docs){const type=documentType(doc);counts.set(type,(counts.get(type)||0)+1);}return TYPE_ORDER.filter(k=>counts.has(k)).map(k=>({key:k,label:typeLabel(k),count:counts.get(k)}));}
+export function employer(doc){const parts=doc.path.split('/');return doc.category==='employment'?parts[1]==='razorpay'||parts[1]==='rippling'?parts[1]:parts[1]==='other-offers'?'other-offers':parts[1]:'';}
+export function documentDate(doc){const date=datePrefix(doc.path);if(date)return `${date[1]}-${date[2]}-${date[3]||'00'}`;const period=fiscal(doc.path);if(period)return `${period[3]}-00-00`;const y=stem(doc.path).match(/(?:19|20)\d{2}/)?.[0]||years(doc).sort().at(-1);return y?`${y}-00-00`:'';}
 export function sizeLabel(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
@@ -30,7 +75,7 @@ export function parseInventory(bytes) {
   return inventory.documents.map(d => {
     if (!validPath(d.path) || seen.has(d.path) || !/^[a-f0-9]{64}$/i.test(d.sha256) || !Number.isSafeInteger(d.bytes) || d.bytes < 0) throw new Error('Invalid document entry in inventory.');
     seen.add(d.path);
-    return {path:d.path, category:d.path.split('/')[0], bytes:d.bytes, sha256:d.sha256.toLowerCase(), encrypted:!d.path.startsWith('vehicles/'), pages:Number.isSafeInteger(d.pages) && d.pages > 0 ? d.pages : null};
+    return {path:d.path, category:d.path.split('/')[0], bytes:d.bytes, sha256:d.sha256.toLowerCase(), encrypted:!d.path.startsWith('vehicles/'), pages:Number.isSafeInteger(d.pages) && d.pages > 0 ? d.pages : null, displayTitle:typeof d.display_title==='string'&&d.display_title.length<=150&&!/[\x00-\x1f]/.test(d.display_title)?d.display_title:null};
   });
 }
 export async function decryptBytes(bytes, passphrase) {
@@ -67,16 +112,15 @@ export async function loadDocument(doc, token, passphrase, signal, fetcher = fet
   try { bytes = doc.encrypted ? await decryptBytes(raw,passphrase) : raw; } catch { throw new Error('Unable to decrypt this document.'); }
   try { return await verifyBytes(bytes,doc); } catch(e) { bytes.fill(0); throw e; }
 }
-export function selectDocuments(docs, category, query, year, sort) {
+export function selectDocuments(docs, category, query, year, sort, type='all', company='all') {
   const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return docs.filter(d => {
-    const searchable = `${d.path} ${documentTitle(d.path)} ${categoryLabel(d.category)}`.toLowerCase();
-    return (category === 'all' || d.category === category) && (!year || years(d.path).includes(year)) && tokens.every(t => searchable.includes(t));
+    const searchable = `${d.path} ${documentTitle(d)} ${categoryLabel(d.category)} ${typeLabel(documentType(d))}`.toLowerCase();
+    return (category === 'all' || d.category === category) && (type==='all'||documentType(d)===type) && (company==='all'||employer(d)===company) && (!year || years(d).includes(year)) && tokens.every(t => searchable.includes(t));
   }).sort((a,b) => {
     if (sort === 'size') return b.bytes-a.bytes || a.path.localeCompare(b.path);
-    if (sort === 'name') return documentTitle(a.path).localeCompare(documentTitle(b.path)) || a.path.localeCompare(b.path);
-    const date = d => d.path.match(/(?:19|20)\d{2}[-/]\d{2}(?:[-/]\d{2})?/)?.[0].replaceAll('/','-') || years(d.path).sort().at(-1) || '';
-    return date(b).localeCompare(date(a)) || a.path.localeCompare(b.path);
+    if (sort === 'name') return documentTitle(a).localeCompare(documentTitle(b)) || a.path.localeCompare(b.path);
+    return documentDate(b).localeCompare(documentDate(a)) || a.path.localeCompare(b.path);
   });
 }
 export function previewMime(path) {
