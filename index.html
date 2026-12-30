@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
+  <meta name="theme-color" content="#182b29">
+  <title>Document Vault</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar"><div class="top-inner"><a class="brand" href="./" aria-label="Document Vault home"><span class="brand-mark" aria-hidden="true">D</span><span>Document<span class="brand-sub"> Vault</span></span></a><div class="top-actions"><span class="status" id="connectionStatus"><i></i> Locked</span><button id="lockBtn" class="button outline-light" hidden>Lock vault</button></div></div></header>
+  <main id="main">
+    <section id="unlockView" class="unlock-layout">
+      <div class="intro"><div class="intro-mark" aria-hidden="true"><span></span><span></span><span></span></div><h1>Everything important.<br><em>One secure place.</em></h1><p>Access your personal records, organized and ready whenever you need them.</p><div class="privacy-box"><span class="shield" aria-hidden="true">✓</span><div><strong>Private by design</strong><p>Files stay in your private GitHub repository. Your passphrase and token are held only in this tab.</p></div></div></div>
+      <section class="unlock-card" aria-labelledby="unlockHeading"><h2 id="unlockHeading">Unlock your vault</h2><p class="muted">Connect to GitHub and unlock your document archive.</p><form id="unlockForm" autocomplete="off"><label for="token">GitHub read-only access token</label><div class="field"><input id="token" name="token" type="password" required placeholder="Enter fine-grained token" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="show" type="button" data-toggle="token" aria-label="Show or hide token">Show</button></div><p class="field-help">Use a fine-grained token with Contents: Read-only for your Documents repository. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create token</a></p><label for="passphrase">Archive passphrase</label><div class="field"><input id="passphrase" name="passphrase" type="password" required placeholder="Enter your existing passphrase" autocomplete="off"><button class="show" type="button" data-toggle="passphrase" aria-label="Show or hide passphrase">Show</button></div><button id="unlockBtn" type="submit" class="button primary full">Unlock vault <span aria-hidden="true">→</span></button><p id="unlockError" class="error" role="alert" hidden></p></form><div class="unlock-foot"><span class="small-lock" aria-hidden="true"></span> Credentials are never saved to this website.</div></section>
+    </section>
+    <section id="vaultView" class="vault-layout" hidden>
+      <aside class="sidebar"><div class="sidebar-head"><span>Library</span><button class="button icon-button" id="refreshBtn" title="Refresh archive" aria-label="Refresh archive">↻</button></div><nav id="categoryNav" aria-label="Document categories"></nav><div class="side-note"><span class="small-lock" aria-hidden="true"></span><span>Private repository<br><small>Local decryption on demand</small></span></div></aside>
+      <div class="workspace"><section class="page-heading"><div><p class="eyebrow">Your personal archive</p><h1 id="pageTitle">All documents</h1><p id="pageSubtitle" class="muted"></p></div><a class="button subtle" href="https://github.com/RgnDunes/Documents" target="_blank" rel="noopener noreferrer">Open repository ↗</a></section>
+        <div class="stats" id="stats" aria-label="Archive overview"></div>
+        <section class="files-panel" aria-label="Documents"><div class="list-toolbar"><div class="search-wrap"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Search documents…" aria-label="Search documents"></div><div class="filter-wrap"><select id="yearFilter" aria-label="Filter by year"><option value="">All years</option></select><select id="sort" aria-label="Sort documents"><option value="default">Recently dated</option><option value="name">Name A–Z</option><option value="size">File size</option></select></div></div><div class="list-caption"><span id="resultsCount" aria-live="polite"></span><span class="desktop-only">Format · Size</span></div><div id="documents" class="document-list"></div><div id="empty" class="empty" hidden><div class="empty-icon" aria-hidden="true">⌕</div><h3>No matching documents</h3><p>Try another search or clear your filters.</p><button class="button subtle" id="clearFilters">Clear filters</button></div></section>
+      </div>
+    </section>
+  </main>
+  <dialog id="previewDialog" aria-labelledby="previewTitle"><div class="dialog-head"><div><h2 id="previewTitle"></h2><p id="previewMeta" class="muted"></p></div><button class="button icon-button" id="closePreview" aria-label="Close preview">×</button></div><div id="previewContent" class="preview-content"></div><div class="dialog-footer"><button class="button primary" id="previewDownload">Download original</button></div></dialog>
+  <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
+  <footer class="footer">Document Vault <span>·</span> Personal archive</footer>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
